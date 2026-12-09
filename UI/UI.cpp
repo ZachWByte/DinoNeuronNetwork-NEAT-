@@ -1,0 +1,183 @@
+#include "UI.hpp"
+#include "../config.hpp"
+#include <string>
+
+// ==== THIS IS FOR THE MAIN UI ====== //
+void App::_update() {
+    if(current_mode == Mode::MAIN_MENU) {
+        screen_menu._draw();
+        if(IsKeyPressed(KEY_ENTER)) {
+            current_mode = Mode::PLAYER;
+        }
+        if(screen_menu.SettingsButtons.Update()) {
+            current_mode = Mode::AI_SETUP;
+        }
+    }
+    else if(current_mode == Mode::DEATH) {
+        screen_menu._drawDeath(screen_player.MainGame.Point);
+        if(IsKeyPressed(KEY_ENTER)) {
+            // reset the game
+            screen_player.death = false;
+            screen_player.MainGame.Restart();
+            current_mode = Mode::PLAYER;
+        }
+    }
+
+    else if (current_mode == Mode::PLAYER) {
+        if (!screen_player._update()) {
+            current_mode = Mode::DEATH;
+        }
+    }
+    else if (current_mode == Mode::AI_SETUP) {
+        screen_AI._update();
+        screen_AI._draw();
+    }
+    else if (current_mode == Mode::AI_WATCH) {
+        screen_AI._update();
+        screen_AI._draw();
+    }
+}
+
+void App::init() {
+    screen_AI.current_mode = &current_mode;
+}
+
+
+// ====== THIS IS FOR THE MAIN MENU ===== //
+void MainMenu::_draw() {
+    DrawText("DINO GAME", 600, 200, 30, BLACK);
+    DrawText("Press ENTER to Play", 600, 300, 30, BLACK);
+    SettingsButtons.Draw();
+}
+
+// draw the death screen
+void MainMenu::_drawDeath(float score) {
+    DrawText("You Died.", 600, 150, 30, BLACK);
+    DrawText(TextFormat("%.0f", score), 600, 225, 30, DARKBROWN);
+    DrawText("Press ENTER to Play", 600, 300, 30, BLACK);
+}
+
+
+
+// ======= THIS IS FOR Playing MODE ======== //
+void PlayerUI::_draw() {
+    Render::DrawGround();
+
+    // the texutre
+    const Dino& d = MainGame.dino[0];
+    Render::DrawDino(d, WHITE);
+
+    // this draws out the scoreboard:
+    DrawText(TextFormat("Score: %.0f", MainGame.Point), 350, 130, 20, DARKGRAY);
+
+    for(Obstacle& obj : MainGame.dino_obj.Obstacles) {
+        Render::DrawObstacle(obj, WHITE);
+    }
+}
+
+void AIWatch::_draw() {
+    Render::DrawGround();
+
+    // render the entire dino
+    // DO NOT draw the unalive dinos
+    for (const Dino& d : AIGame.dino) {
+        if(!d.alive) continue;
+        Render::DrawDino(d, WHITE);
+    }
+
+    // this draws the 
+    DrawText(TextFormat("Score: %.0f", AIGame.Point), 350, 130, 20, DARKGRAY);
+
+    for(Obstacle& obj : AIGame.dino_obj.Obstacles) {
+        Render::DrawObstacle(obj, WHITE);
+    }
+}
+
+
+bool PlayerUI::_update() {
+    if (IsKeyPressed(KEY_SPACE)) MainGame.space_pressed = true;
+    else MainGame.space_pressed = false;
+    if (IsKeyDown(KEY_M)) MainGame.duck_pressed = true;
+    else MainGame.duck_pressed = false;
+    
+    MainGame._update();
+    _draw();
+
+    // check if the player has died:
+    if(!MainGame.dino[0].alive) {
+        death = true;
+        return false;
+    }
+    return true;
+}
+
+bool AIWatch::_update() {
+    // the training is complete:
+    if (current_gen >= generations) return false; 
+
+    // if all the AI are dead
+    if(Brain.checkAllDead(AIGame)) {
+        current_gen++;
+        alive = population; // this resets the alive counter
+        BestNetwork.emplace(Brain.NextGeneration());
+        Brain.startGen(AIGame);
+    }
+    // if not all the AI are dead
+    else {
+        Brain.updateGen(AIGame);
+    }
+
+    return true;
+}
+
+// this is for the AI Settings and the AI display:
+bool AISetupMenu::_update() {   
+    // this is watching the simulation of the AI game
+    if (*current_mode == Mode::AI_WATCH) {
+        MainAI->_update();
+        MainAI->_draw();
+    }
+    else {
+        PopulationSlider.Update();
+        GenerationsSlider.Update();
+        if (AIStartButton.Update()) {
+            *current_mode = Mode::AI_WATCH;
+            MainAI.emplace(population, generations);
+        }
+    }
+    
+}
+
+void AISetupMenu::_draw() {
+    if(*current_mode == Mode::AI_WATCH) {
+        // draw something here to tell me which generation and how many are alive
+        Render::DrawAIStat(MainAI->alive, MainAI->current_gen);
+        
+        // i should probably keep track of the best fitness level the previous one have
+
+        if(MainAI && MainAI->BestNetwork) {
+            Render::DrawBestDino(*MainAI->BestNetwork);
+        }
+    }
+    else {
+        PopulationSlider.Draw();
+        GenerationsSlider.Draw();
+        AIStartButton.Draw();
+    }
+    
+}
+
+
+// AIWatch 
+AIWatch::AIWatch(int pop, int gen) : population(pop), generations(gen), Brain(pop, 69) {
+    // the seed number i can give it later
+    Brain.startGen(AIGame);
+    Brain.aliveptr = &alive;
+    alive = population;
+};
+
+
+
+
+
+

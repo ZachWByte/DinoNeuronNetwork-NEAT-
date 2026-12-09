@@ -1,0 +1,52 @@
+// this is to store all the variables
+#pragma once
+
+namespace Config {
+    // all these can be changed in the settings:
+    inline float GRAVITY = 1.0f; 
+    inline float GROUND_Y = 250.0f;
+    inline float JUMP = 13.0f;
+
+    // object size that could spawn
+    inline float MIN_OBJECT_WIDTH = 20.0f;
+    inline float MAX_OBJECT_WIDTH = 50.0f;
+    inline float MIN_OBJECT_HEIGHT = 30.0f;
+    inline float MAX_OBJECT_HEIGHT = 70.0f;
+
+    // object size for the floating 
+    inline float MIN_FLOAT_WIDTH = 20.0f;
+    inline float MAX_FLOAT_WIDTH = 50.0f;
+    inline float MIN_FLOAT_HEIGHT = 30.0f;
+    inline float MAX_FLOAT_HEIGHT = 70.0f;
+    inline float MIN_FLOAT_DISTANCEFROMGROUND = 35.0f; // note this cannot go below the height of the (ducked) dino
+    inline float MAX_FlOAT_DISTANCEFROMGROUND = 45.0f; // can be taller so that if jumped it "catches"
+
+    // this is for the spawning of objects
+    inline float VARIATION_IN_DISTANCE = 100.0f;
+    inline float VARIATION_IN_SPAWN = 30.0f;
+    inline float SPAWN_TIMER = 100.0f;
+
+    inline float MAP_SPEED = 6.0f;
+
+    // typical height of the duck
+    const float DINO_HEIGHT = 45.0f;
+    const float DINO_DUCKHEIGHT = 30.0f;
+    const float DINO_WIDTH = 30.0f;
+    const float DINO_X = 300.0f;
+
+    // these are for the NN to adjust:
+    const float NUDGEWEIGHT = 0.8f;
+    const float ADDCONNECTIONS = 0.05f;
+    const float ADDNODE = 0.02f;
+    
+    // NN threshold to jump
+    const float THRESHOLD_JUMP = 0.5f;
+    const float THRESHOLD_DUCK = 0.5f;
+
+    const float ELITE_UNCHANGED = 0.05f;
+    const float PARENT_UNCHANGED = 0.25f;
+
+    // for the encoders:
+    const int INPUTS = 6;
+    const int OUTPUTS = 2;
+}

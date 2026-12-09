@@ -1,0 +1,230 @@
+NEAT NOTES
+==========
+ 
+Each genome (one brain) consists of:
+    - a list of NODES        (neurons: input, bias, hidden, output)
+    - a list of CONNECTIONS  (links: from, to, weight, enabled, innovation number)
+    - a fitness score
+ 
+# ------------------------------------------------------------------
+# FIRST ROUND
+# ------------------------------------------------------------------
+My dino game: 6 inputs, 2 outputs
+    9 nodes:        6 inputs, 1 bias, 2 outputs
+    14 connections: (6 inputs + 1 bias) x 2 outputs
+    rule: first-round connections = (inputs + 1 bias) x outputs
+ 
+Smaller example used below: 3 inputs, 2 outputs
+    6 nodes:        3 inputs, 1 bias, 2 outputs
+    8 connections:  (3 + 1) x 2
+ 
+# for the first round:
+# connections only go from inputs (and the bias) straight to the outputs
+# there are NO hidden nodes yet
+ 
+input1 ──┬──→ output1
+         └──→ output2
+input2 ──┬──→ output1
+         └──→ output2
+input3 ──┬──→ output1
+         └──→ output2
+bias   ──┬──→ output1
+         └──→ output2      (this is how it looks originally)
+ 
+# the bias node always outputs 1. Its WEIGHT acts as an adjustable
+# threshold: it decides how much the inputs must push before the
+# output switches on.
+ 
+# calculating the outputs (same math as a normal neural network,
+# only the structure is different):
+# sigmoid(x) = 1 / (1 + e^(-x))    -> returns a number BETWEEN 0 and 1
+output1 = sigmoid( input1·w0 + input2·w2 + input3·w4 + 1·w6 )
+output2 = sigmoid( input1·w1 + input2·w3 + input3·w5 + 1·w7 )
+# decision: output > 0.5 means "yes" (e.g. jump)
+# (NEAT often uses a steeper sigmoid: 1 / (1 + e^(-4.9x)))
+ 
+# at the start:
+every connection in every genome (every network) gets a random weight
+between -1 and 1 (any number in that range)
+ 
+# ------------------------------------------------------------------
+# AFTER PLAYING (every genome has a fitness = its dino's score)
+# ------------------------------------------------------------------
+NEAT compares the genomes' weights and structure
+round 1: they all have the same STRUCTURE (same connections),
+         only the WEIGHTS are different
+ 
+# group them into species
+Line up two genomes' connections by innovation number, then count:
+Excess (E):   connections one genome has with an innovation number
+              higher than anything in the other genome
+Disjoint (D): other connections that only one genome has (gaps in the middle)
+Weight (W):   average weight difference of the connections BOTH genomes have
+ 
+distance = c1·E/N + c2·D/N + c3·W
+    c1 = 1, c2 = 1, c3 = 0.4   (usual values)
+    N  = number of connections in the bigger genome (use 1 if fewer than 20)
+    round 1: E = 0 and D = 0, so only the weights matter (distance = 0.4·W)
+ 
+# sort out the grouping:
+Every species has ONE representative genome. A new genome is compared
+only with the representatives, not with every member.
+    1. Take a genome (any order is fine).
+    2. If there are no species yet, create a new species with this genome
+       as its representative.
+    3. Take the next genome.
+    4. Compare it with the representative of species 1.
+         If it's similar enough (distance < threshold, e.g. 3.0),
+         add it to species 1 and go back to step 3.
+         If not, compare it with species 2's representative,
+         then species 3's, and so on.
+    5. If it wasn't similar to any representative, create a new species
+       with this genome as its representative.
+    6. Repeat until every genome is in a species.
+ 
+# ------------------------------------------------------------------
+# AFTER GROUPING
+# ------------------------------------------------------------------
+1. sort each species best-first and compute its average fitness
+   (average = total fitness / number of members = "shared fitness")
+ 
+2. remove stuck species
+   each species remembers its best score ever
+   if its best member beat it  -> update best ever, stale counter = 0
+   if not                      -> stale counter + 1
+   if stale counter > 15       -> remove the species
+   (never remove the best species)
+ 
+3. decide how many children each species gets
+   children = population size * species average / sum of all averages
+   round everyone DOWN, then give the leftover children one at a time
+   to the species with the biggest decimal parts
+ 
+4. make the children (this is how species improve):
+   for each species:
+       if 5+ members: first child = exact copy of the best (champion, NOT mutated)
+       for each other child:
+           pick parent(s) randomly from the TOP HALF of the species
+           75%: child = crossover(parentA, parentB)   (needs 2+ members)
+           25%: child = copy of parentA
+           mutate(child)
+ 
+5. the new generation
+   the children replace the whole population
+   each species' representative = its best member (or a random member)
+   play again -> get new scores -> group again -> repeat
+ 
+# ------------------------------------------------------------------
+# EXAMPLE (population size = 6)
+# ------------------------------------------------------------------
+Scores after playing:
+    Alpha:   A = 300
+    Beta:    B = 500, E = 200, F = 100
+    Charlie: C = 50,  D = 70
+ 
+1. sort each species + average:
+    Alpha:   A (300)                      average 300
+    Beta:    B (500), E (200), F (100)    average 267
+    Charlie: D (70), C (50)               average 60
+ 
+2. stuck check: first generation, so nothing is removed.
+   Just record each species' best ever: Alpha 300, Beta 500, Charlie 70
+ 
+3. how many children (sum of averages = 300 + 267 + 60 = 627):
+    Alpha:   6 × 300 / 627 = 2.87  -> 2
+    Beta:    6 × 267 / 627 = 2.55  -> 2
+    Charlie: 6 × 60  / 627 = 0.57  -> 0
+    total = 4, so 2 children are left over
+    give them to the biggest decimals: Alpha (.87), then Charlie (.57)
+    final: Alpha 3, Beta 2, Charlie 1   (= 6)
+ 
+4. make the children:
+    Alpha (3):   only A -> each child = copy of A, then mutated
+    Beta (2):    top half = B, E -> crossover(B, E) or a copy of B, then mutated
+    Charlie (1): top half = D -> child = copy of D, then mutated
+    (no species has 5+ members, so no unchanged champion copies here)
+    F and C are not in a top half -> they leave no children
+ 
+5. the 6 children are the new generation
+   representatives for next round: Alpha = A, Beta = B, Charlie = D
+ 
+# ------------------------------------------------------------------
+# MAKING A CHILD: THE SCENARIOS
+# ------------------------------------------------------------------
+Scenario 1: species has 5+ members, and this is the first child
+    child = exact copy of the best genome (NOT mutated)
+ 
+Scenario 2: species has only 1 member
+    every child = copy of that member, then mutated
+ 
+Scenario 3: species has 2+ members (all other children)
+    75%: crossover of two parents from the top half, then mutated
+    25%: copy of one parent from the top half, then mutated
+ 
+# crossover:
+def crossover(fitter, weaker):
+    child.nodes = fitter.nodes
+    for every connection in the FITTER parent:
+        if the weaker parent also has it (same innovation number):
+            child weight = from either parent (50/50 coin flip)
+            if it is disabled in either parent: 75% chance it stays disabled
+        else:
+            child weight = the fitter parent's (copy it)
+    # connections that only the WEAKER parent has are skipped
+    # -> the child always has the fitter parent's structure
+ 
+# mutate (separate dice rolls; a child can get several, or none):
+    80%: nudge weights
+         for each connection: 90% weight += small random number (about ±0.5)
+                              10% weight  = new random number
+     8%: add a connection   (between two unlinked nodes, no loops)
+         (does nothing in the first rounds: everything is already connected)
+     3%: add a hidden neuron
+         pick a connection A -> B, switch it off,
+         add node H with A -> H (weight 1) and H -> B (old weight)
+     1%: switch a random connection off (or back on)
+         (it is disabled, not deleted)
+ 
+# why species improve:
+    most mutations do nothing or make it worse
+    some, by luck, make the dino survive longer
+    -> that child gets a higher fitness -> it becomes a parent
+    -> its good change is passed on and nudged further
+    good changes pile up over generations
+ 
+# ------------------------------------------------------------------
+# SOURCE
+# ------------------------------------------------------------------
+Stanley & Miikkulainen (2002), "Evolving Neural Networks through
+Augmenting Topologies", Evolutionary Computation 10(2): 99-127
+ 
+
+// Node Type:
+enum class NodeType { INPUT, BIAS, HIDDEN, OUTPUT };
+
+// a neuron
+
+4 Node Types: 
+Every Node has a id, Node Type
+
+
+
+
+activate function(inputs):
+   std::vector<float> value(n, -100.f)
+    for all the input type (that you are sure):
+    store it inside the value vector (loop through from i =0; to inputs.size(), <=) because you include the bias node. (because of how it was design, and i don't think we will delete nodes)
+
+   keep track of the changes:
+        loop through the entire connectionstorage:
+                // ensure that the output is the storage
+                if it is enabled AND c.to == NodeStorage[i].id, !done and XXX Something here i don't understand
+                   // if it is enabled, and the to is the this storage, but has not been calculated as of moment
+                 ready = false; break;
+
+      if(!ready) continue;  // ??? this part i don't understand
+
+        or else try to calculate the value:
+      get all the connection that are connected and enabled (eg. the c.to == NodeStorage[i[.id)
+
+then i mean just return the ouptuts in the loop through the entire thing and jsut returnt he NodeType::OUTPUT but tehcnialyl if i have hte location

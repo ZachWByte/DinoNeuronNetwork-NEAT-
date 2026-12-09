@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "C/C++: clang++ build active file",
+      "type": "cppbuild",
+      "command": "/usr/bin/clang++",
+      "args": [
+        "-fcolor-diagnostics",
+        "-fansi-escape-codes",
+        "-std=c++17",
+        "-g",
+        "*.cpp",
+        "UI/*.cpp",
+        "-o",
+        "${workspaceFolder}/dino",
+        "-I/opt/homebrew/include",
+        "-L/opt/homebrew/lib",
+        "-lraylib"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$gcc"],
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}
