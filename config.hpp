@@ -21,18 +21,39 @@ namespace Config {
     inline float MIN_FLOAT_DISTANCEFROMGROUND = 35.0f; // note this cannot go below the height of the (ducked) dino
     inline float MAX_FlOAT_DISTANCEFROMGROUND = 45.0f; // can be taller so that if jumped it "catches"
 
+    
+
+    // boolean 
+    inline bool MovingObjects = true;
+
+    // this are for moving objects:
+    inline float MAX_MOVE_DX = 50.f; // how much it can deviate from the dx
+    inline float MAX_MOVE_DY = 50.f; // how much it can deviate from the dy
+    inline float MIN_MOVE_WIDTH = 20.f;
+    inline float MAX_MOVE_WIDTH = 50.f;
+
     // this is for the spawning of objects
     inline float VARIATION_IN_DISTANCE = 100.0f;
     inline float VARIATION_IN_SPAWN = 30.0f;
     inline float SPAWN_TIMER = 100.0f;
+    inline float DISTANCE_OBJECT_SPAWN_X = 1800.f;
 
     inline float MAP_SPEED = 6.0f;
+
+
+
+
+
 
     // typical height of the duck
     const float DINO_HEIGHT = 45.0f;
     const float DINO_DUCKHEIGHT = 30.0f;
     const float DINO_WIDTH = 30.0f;
     const float DINO_X = 300.0f;
+
+    // longest duration of the duck:
+    const float DUCKTIME_MAX = 30.0f; // may need to adjust later
+    const float DUCKTIME_COOLDOWN = 30.0f; // cool down after ducking
 
     // these are for the NN to adjust:
     const float NUDGEWEIGHT = 0.8f;
@@ -49,4 +70,6 @@ namespace Config {
     // for the encoders:
     const int INPUTS = 6;
     const int OUTPUTS = 2;
+
+
 }

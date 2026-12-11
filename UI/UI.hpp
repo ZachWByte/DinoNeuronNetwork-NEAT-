@@ -5,7 +5,10 @@
 #include "../learn.hpp"
 #include <optional>
 
-enum class Mode {MAIN_MENU, PLAYER, AI_SETUP, AI_WATCH, DEATH};
+enum class Mode {MAIN_MENU, PLAYER, AI_SETUP, AI_WATCH, SETTINGS, DEATH};
+namespace Render {
+    struct Line;
+}
 
 // Player Mode (Mode::PLAYER)
 struct PlayerUI {
@@ -20,6 +23,7 @@ struct PlayerUI {
     bool death = false; // this keep tracks of the dead
 };
 
+
 // AI Watch
 struct AIWatch {
     Game AIGame;
@@ -27,6 +31,9 @@ struct AIWatch {
     NEAT::Population Brain;
 
     std::optional<NEAT::EachNetwork> BestNetwork;
+    std::vector<std::vector<int>> Memo_NN_structure;
+    std::vector<Vector2> Memo_NN_location; // this store each location to reduce calcualtion
+    std::vector<Render::Line> Memo_NN_Connections;
 
     int population;
     int generations;
@@ -40,31 +47,44 @@ struct AIWatch {
 };
 
 struct MainMenu {
-    WI::Button SettingsButtons{{225, 100, 150, 45}, "Settings", WHITE, GRAY, DARKGRAY};
+    WI::Button AIButton{{225, 100, 150, 45}, "Neural Network", WHITE, GRAY, DARKGRAY};
+    WI::Button SettingsButton{{225, 170, 150, 45}, "Settings", WHITE, GRAY, DARKGRAY};
 
     void _draw();
     void _drawDeath(float score);
 };
 
+struct AdjustSettings {
+    WI::Tickbox MovingTick{{50, 140, 24, 24}, "Moving blocks", &Config::MovingObjects};
+
+    void _draw();
+    void _update();
+};
+
 struct AISetupMenu {
     int population = 100;
     int generations = 50;
-    float simulation_speed = 1.f;
+    int simulation_speed = 1;
     bool show_sim = true;
+
 
     // this is the main AI that lvies
     std::optional<AIWatch> MainAI;
     
+
     
     Mode* current_mode = nullptr;
 
     bool _update();
     void _draw();
 
-    WI::Slider PopulationSlider{{50, 50, 200, 30}, "Population", &population, 10, 1000, 
+    WI::Slider<int> SpeedSlider{{50, 450, 200, 30}, "Speed", &simulation_speed, 1, 100, LIGHTGRAY, GRAY,
+        BLUE, DARKBLUE, BLACK, true};
+
+    WI::Slider<int> PopulationSlider{{50, 50, 200, 30}, "Population", &population, 10, 1000, 
         LIGHTGRAY, GRAY, BLUE, DARKBLUE, BLACK, true};
 
-    WI::Slider GenerationsSlider{{50, 150, 200, 30}, "Generation", &generations, 5, 1000, 
+    WI::Slider<int> GenerationsSlider{{50, 150, 200, 30}, "Generation", &generations, 5, 1000, 
         LIGHTGRAY, GRAY, BLUE, DARKBLUE, BLACK, true};
 
     WI::Button AIStartButton{{50, 300, 200, 30}, "AI Play", WHITE, GRAY, DARKGRAY};
@@ -78,6 +98,7 @@ struct App {
     PlayerUI screen_player;
     MainMenu screen_menu;
     AISetupMenu screen_AI;
+    AdjustSettings screen_settings;
 
     void _update();
     void _draw();
@@ -85,9 +106,7 @@ struct App {
     void init();
 };
 
-
-
-// to help with the rendering:
+// to help with the rendering: (all located at render.cpp)
 namespace Render {
     void DrawGround();
 
@@ -97,7 +116,23 @@ namespace Render {
 
     // these two handles the AI stats
     void DrawAIStat(int alive, int gen);
-    void DrawBestDino(NEAT::EachNetwork& data);
+    void DrawBestDino(NEAT::EachNetwork& data, std::vector<std::vector<int>>& NeuronShape, 
+        std::vector<Vector2>& NeuronPosition,
+        std::vector<Line>& Lines);
+
+    struct Line {
+        Vector2 start;
+        Vector2 end;
+        float weight;
+        // maybe i want to store more information next time?
+        Line(Vector2 s, Vector2 e, float w) : start(s), end(e), weight(w) {};
+    };
+
+    std::vector<std::vector<int>> GetNeuronPlacing(std::vector<int>& depth);
+    std::vector<Vector2> GetNeuronLocation(std::vector<std::vector<int>>& NeuronPosition, int NodeTotal);
+    std::vector<Line> GetConnectionLocation(NEAT::EachNetwork& data, std::vector<Vector2>& NeuronLocation);
 }
+
+
 
 

@@ -57,21 +57,26 @@ static float BiasedRNG(float low, float high, float bias) {
     return low + (high - low) * cap * std::pow(r, power);
 }
 
+// this is inverse lerp [0,1] chacne of spawning. (helper function)
+float ramp(float points, float low, float high) {
+    return std::max(0.f, std::min(1.f, (points - low) / (high - low)));
+}
 
 ObstacleType ObstacleManager::Obstacle_RNG() {
-    if (*points < 100.f) {
-        return ObstacleType::SPIKE;
-    }
-    /*
-    else if (*points < 1000.f) {
-        return 500 < GetRandomValue(static_cast<int>(*points), 1000) ? ObstacleType::FLOAT : ObstacleType::SPIKE;
-    }
-    else {
-        return ObstacleType::SPIKE; // for now later i will change this (TODO)
-    }*/
-   int threshold = static_cast<int>(std::min(*points - 150.f, 400.f));
-    return GetRandomValue(0, 999) < threshold ? ObstacleType::FLOAT : ObstacleType::SPIKE;
+    float spike_chance = 0.3f + 0.7f * ramp(*points, 0, 500);
+    float float_chance = ramp(*points, 300, 1500);
+    float move_chance = Config::MovingObjects ? ramp(*points, 1000, 3000) : 0.f;
+    float total_chance = spike_chance + float_chance + move_chance;
+
+    float r = (GetRandomValue(0, 9999) / 10000.f) * total_chance;
+
+    if (r < spike_chance) return ObstacleType::SPIKE;
+    r -= spike_chance;
+    if (r < float_chance) return ObstacleType::FLOAT;
+    return ObstacleType::MOVEBLOCK_Y;
 }
+
+// still need to develop the MOVEBLOCK_Y
 
 // create the object
 void ObstacleManager::create_object() {
@@ -89,7 +94,7 @@ void ObstacleManager::create_object() {
         // determine how the distance of the object spawn at
         float distance = GetRandomValue(0, static_cast<int>(Config::VARIATION_IN_DISTANCE));
 
-        Obstacle first(1800 + distance, width, height); // again this one can adjust later
+        Obstacle first(Config::DISTANCE_OBJECT_SPAWN_X + distance, width, height); // again this one can adjust later
         Obstacles.push_back(first);
         return;
     }
@@ -102,7 +107,20 @@ void ObstacleManager::create_object() {
         float distance = GetRandomValue(0, static_cast<int>(Config::VARIATION_IN_DISTANCE));
 
         float distance_from_ground = GetRandomValue(static_cast<int>(Config::MIN_FLOAT_DISTANCEFROMGROUND), static_cast<int>(Config::MAX_FlOAT_DISTANCEFROMGROUND));
-        Obstacle first(1800 + distance, width, height, ObjType, distance_from_ground);
+        Obstacle first(Config::DISTANCE_OBJECT_SPAWN_X + distance, width, height, ObjType, distance_from_ground);
+        Obstacles.push_back(first);
+    }
+
+    else if (ObjType == ObstacleType::MOVEBLOCK_Y) {
+        // i want it to be a square
+        float width = BiasedRNG(Config::MIN_MOVE_WIDTH, Config::MAX_MOVE_WIDTH, bias);
+        float height = width;
+        // lazy to do variation in distance spawn (maybe)
+        float distance_from_ground = GetRandomValue(-static_cast<int>(Config::MAX_FlOAT_DISTANCEFROMGROUND), static_cast<int>(Config::MAX_FlOAT_DISTANCEFROMGROUND));
+        float speed = (GetRandomValue(0, 10000) / 10000.f) * 2.5f;
+        Obstacle first(Config::DISTANCE_OBJECT_SPAWN_X, width, height, ObjType, distance_from_ground);
+        Movement m(first.position, first.position_y, 0.f, 50.f, 0.f, speed);
+        first.MoveStructure.emplace(m);
         Obstacles.push_back(first);
     }
 
@@ -114,6 +132,11 @@ void ObstacleManager::update() {
     // first thing is to ensure that every obstacles move to the left every tick (if that makes sense):
     for(Obstacle& obj : Obstacles) {
         obj.position -= Config::MAP_SPEED;
+
+        // if the object can move (ie. the std::optional is not empty)
+        if(obj.MoveStructure) {
+            obj.MoveStructure->update(&obj.position, &obj.position_y);
+        }
     }
 
     // check that if the object is below a certain value jsut remove it
@@ -140,7 +163,7 @@ void ObstacleManager::update() {
 
 
 // this is for every frame to jump normally
-bool Dino::_update(const ObstacleManager& obs, bool space_pressed, bool duck_pressed) {
+bool Dino::_update(const ObstacleManager& obs, bool space_pressed, bool duckey_pressed) {
     // normally
     y += velocity_y;
     velocity_y += Config::GRAVITY;
@@ -153,12 +176,16 @@ bool Dino::_update(const ObstacleManager& obs, bool space_pressed, bool duck_pre
 
     // check whether the space bar ios pressed
     if(space_pressed) jump();
-    if(duck_pressed) duck(); else unduck();
+
+    // whether it's AI or not AI
+    bool input_duck = duckey_pressed || duck_pressed;
+    bool able_to_duck = ducking || ducking_cooldown >= Config::DUCKTIME_COOLDOWN;
+    if(input_duck && able_to_duck) duck(); else unduck();
+
+    if(!ducking) ducking_cooldown++;
 
     // if the thing is still alive increment the score:
-    if(alive) {
-        score++;
-    }
+    if(alive) score++;
 
     return true;
 };
@@ -184,21 +211,26 @@ bool Dino::jump() {
 }
 
 void Dino::duck() {
-    if (onGround()) {
+    if (ducking_duration >= Config::DUCKTIME_MAX) {
+        unduck(); return;
+    }
+    if (onGround() && ducking_duration < Config::DUCKTIME_MAX) {
         ducking = true;
         Dino_height = Config::DINO_DUCKHEIGHT;
         y = Config::GROUND_Y - Dino_height;
+        ducking_duration++;
     }
 }
 
 void Dino::unduck() {
-    if(duck_pressed) return;
-    if (!ducking) return;
+    if (!ducking) return; // not ducking, so its fine
     ducking = false;
+
+    ducking_cooldown = 0.f;
+    ducking_duration = 0.f;
     float b = y + Dino_height;
     Dino_height = Config::DINO_HEIGHT;
     y = b - Dino_height;
-
 }
 
 // check the collision:
@@ -224,4 +256,30 @@ const Obstacle* Game::NearestObstacle() const {
         }
     }
     return nullptr; // because the thing is empty, but shouldn't be the case
+}
+
+
+// for the moving objects:
+Movement::Movement(float pos_x, float pos_y, float Max_dx, float Max_dy, 
+    float X_speed = 1.f, float Y_speed = 1.f) {
+    original_x = pos_x;
+    original_y = pos_y;
+    max_dx = std::max(Max_dx, Config::MAX_MOVE_DX);
+    max_dy = std::max(Max_dy, Config::MAX_MOVE_DY);
+    x_speed = X_speed; y_speed = Y_speed;
+}
+
+// to update the moving object every frame
+void Movement::update(float* x, float* y) {
+
+    float new_x = x_pos ? *x + x_speed : *x - x_speed;
+    if (new_x >= original_x + max_dx) x_pos = false;
+    else if (new_x <= original_x - max_dx) x_pos = true;
+
+    float new_y = y_pos ? *y + y_speed : *y - y_speed;
+    if (new_y >= original_y + max_dy) y_pos = false;
+    else if (new_y <= original_y - max_dy) y_pos = true;
+
+    *x = new_x; *y = new_y;
+    tick++; // just keeping track of the time since the object spawn (not important)
 }

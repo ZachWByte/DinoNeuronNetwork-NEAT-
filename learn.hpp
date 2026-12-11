@@ -7,8 +7,6 @@
 #include <queue>
 
 namespace NEAT {
- 
-
     struct Population;
     struct EachNetwork;
 
@@ -121,7 +119,7 @@ namespace NEAT {
         void Mutate(Population& pop);
 
         // this is mainly for the display of the neural network
-        std::vector<int> GetDepth() const;
+        std::vector<int> GetDepth();
     };
 
    

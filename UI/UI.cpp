@@ -9,8 +9,11 @@ void App::_update() {
         if(IsKeyPressed(KEY_ENTER)) {
             current_mode = Mode::PLAYER;
         }
-        if(screen_menu.SettingsButtons.Update()) {
+        if(screen_menu.AIButton.Update()) {
             current_mode = Mode::AI_SETUP;
+        }
+        if(screen_menu.SettingsButton.Update()) {
+            current_mode = Mode::SETTINGS;
         }
     }
     else if(current_mode == Mode::DEATH) {
@@ -36,6 +39,10 @@ void App::_update() {
         screen_AI._update();
         screen_AI._draw();
     }
+    else if (current_mode == Mode::SETTINGS) {
+        screen_settings._update();
+        screen_settings._draw();
+    }
 }
 
 void App::init() {
@@ -47,7 +54,8 @@ void App::init() {
 void MainMenu::_draw() {
     DrawText("DINO GAME", 600, 200, 30, BLACK);
     DrawText("Press ENTER to Play", 600, 300, 30, BLACK);
-    SettingsButtons.Draw();
+    SettingsButton.Draw();
+    AIButton.Draw();
 }
 
 // draw the death screen
@@ -120,6 +128,13 @@ bool AIWatch::_update() {
         current_gen++;
         alive = population; // this resets the alive counter
         BestNetwork.emplace(Brain.NextGeneration());
+
+        // this is to memoised the network
+        std::vector<int> temp = BestNetwork->GetDepth();
+        Memo_NN_structure = Render::GetNeuronPlacing(temp); // this is to get the shape of NN
+        Memo_NN_location = Render::GetNeuronLocation(Memo_NN_structure, temp.size()); // this is the get the location of each neuron
+        Memo_NN_Connections = Render::GetConnectionLocation(*BestNetwork, Memo_NN_location);
+
         Brain.startGen(AIGame);
     }
     // if not all the AI are dead
@@ -134,8 +149,21 @@ bool AIWatch::_update() {
 bool AISetupMenu::_update() {   
     // this is watching the simulation of the AI game
     if (*current_mode == Mode::AI_WATCH) {
-        MainAI->_update();
-        MainAI->_draw();
+        SpeedSlider.Update();
+
+        if(IsKeyPressed(KEY_UP)) simulation_speed = std::min(simulation_speed * 2, 100);
+        if(IsKeyPressed(KEY_DOWN)) simulation_speed = std::max(simulation_speed / 2, 1);
+        if(IsKeyPressed(KEY_H)) show_sim = !show_sim;
+
+        bool running = true;
+        for (int i = 0; i < simulation_speed && running; i++) {
+            MainAI->_update();
+        }
+        if (!running) {
+            // ok when the training finish (THIS IS TODO:)
+        }
+        // draw once every frame.
+        if (show_sim) MainAI->_draw();
     }
     else {
         PopulationSlider.Update();
@@ -145,28 +173,33 @@ bool AISetupMenu::_update() {
             MainAI.emplace(population, generations);
         }
     }
-    
+    return true;
 }
 
 void AISetupMenu::_draw() {
     if(*current_mode == Mode::AI_WATCH) {
         // draw something here to tell me which generation and how many are alive
+        if (!MainAI) return;
+
         Render::DrawAIStat(MainAI->alive, MainAI->current_gen);
+
+        SpeedSlider.Draw();
+        DrawText(TextFormat("%d"), 50, 490, 20, DARKGRAY);
         
         // i should probably keep track of the best fitness level the previous one have
 
         if(MainAI && MainAI->BestNetwork) {
-            Render::DrawBestDino(*MainAI->BestNetwork);
+            Render::DrawBestDino(*MainAI->BestNetwork, MainAI->Memo_NN_structure, 
+                MainAI->Memo_NN_location,
+                MainAI->Memo_NN_Connections);
         }
     }
     else {
         PopulationSlider.Draw();
         GenerationsSlider.Draw();
         AIStartButton.Draw();
-    }
-    
+    } 
 }
-
 
 // AIWatch 
 AIWatch::AIWatch(int pop, int gen) : population(pop), generations(gen), Brain(pop, 69) {
@@ -175,6 +208,15 @@ AIWatch::AIWatch(int pop, int gen) : population(pop), generations(gen), Brain(po
     Brain.aliveptr = &alive;
     alive = population;
 };
+
+// Adjust the settings:
+void AdjustSettings::_draw() {
+    MovingTick.Draw();
+}
+
+void AdjustSettings::_update() {
+    MovingTick.Update();
+}
 
 
 

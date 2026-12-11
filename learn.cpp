@@ -366,7 +366,6 @@ namespace NEAT {
             if (Outputs[0] > Config::THRESHOLD_JUMP && Outputs[0] >= Outputs[1]) g.dino[i].jump();
             if (Outputs[1] > 0.5) {
                 g.dino[i].duck_pressed = true;
-                g.dino[i].duck();
             }
             else {
                 g.dino[i].duck_pressed = false;
@@ -482,6 +481,17 @@ namespace NEAT {
                 }
             }
         }
+        int maxNonOutput = 0;
+        for (int i = 0; i < NodeStorage.size(); i++) {
+            if (NodeStorage[i].type != NodeType::OUTPUT)
+                maxNonOutput = std::max(maxNonOutput, DepthMap[i]);
+        }
+            
+        for (int i = 0; i < NodeStorage.size(); i++) {
+            if (NodeStorage[i].type == NodeType::OUTPUT)
+                DepthMap[i] = maxNonOutput + 1;
+        }
+            
 
         // but at the end it will just be the max node
         return DepthMap;

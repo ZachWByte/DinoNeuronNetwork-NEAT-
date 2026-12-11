@@ -1,7 +1,8 @@
 # here are some ideas
 
-- need to add a speed-run video to see the thing speed up
-- work on the NN output
-- add a difficulty slider that allows you to make the difficulty harder
+- need to add a speed-run video to see the thing speed up (DONE)
+- work on the NN output (DONE)
+- add a difficulty slider that allows you to make the difficulty harder ?
 - add new spikes?
-- show where the dinosaur dies (dead)
+- show where the dinosaur dies 
+- add the duck cooldown timer

@@ -34,7 +34,13 @@ namespace Render {
             DrawTexturePro(Assets::HighSpike, src, dest, {0,0}, 0.f, WHITE);
             //DrawRectangle(obj.position, Config::GROUND_Y - obj.height - obj.position_y, obj.width, obj.height, BLUE);
         }
-        
+        else if (obj.ObType == ObstacleType::MOVEBLOCK_Y) {
+            Rectangle src = {0, 0, static_cast<float>(Assets::MovingSpike.width),
+                static_cast<float>(Assets::MovingSpike.height)};
+            Rectangle dest = {obj.position, Config::GROUND_Y - obj.height - obj.position_y,
+                      obj.width, obj.height};
+            DrawTexturePro(Assets::MovingSpike, src, dest, {0, 0}, 0.f, WHITE);
+        }
     }
 
     void DrawAIStat(int alive, int gen) {
@@ -43,37 +49,79 @@ namespace Render {
         // maybe more stats here drawn???
     }
 
-    void DrawBestDino(const NEAT::EachNetwork& data) {
+    const float startX = 800.f;
+    const float startY = 20.f;
 
+    const float CIRCLE_RADIUS = 10.f; // this one can change later
+    const float DISTANCEX = 10.f;
+    const float DISTANCEY = 3.f;
+    const float STEP_X = CIRCLE_RADIUS * 2 + DISTANCEX;
+    const float STEP_Y = CIRCLE_RADIUS * 2 + DISTANCEY;
+
+    Rectangle dimen = {startX, startY, 300, 120}; 
+
+    const float CENTER_X = dimen.x + dimen.width / 2;
+    const float CENTER_Y = dimen.y + dimen.height / 2;
+
+    std::vector<std::vector<int>> GetNeuronPlacing(std::vector<int>& depth) {
+        int maxDepth = *(std::max_element(depth.begin(), depth.end()));
+        std::vector<std::vector<int>> NeuronPlacing(maxDepth + 1);
+
+        for(int i = 0; i < depth.size(); i++) {
+            NeuronPlacing[depth[i]].push_back(i);
+        }
+
+        return NeuronPlacing;
+    }
+
+    std::vector<Vector2> GetNeuronLocation(std::vector<std::vector<int>>& NeuronPosition, int NodeTotal) {
+        std::vector<Vector2> position(NodeTotal);
+
+        float networkWidth = (NeuronPosition.size() - 1) * STEP_X;
+        float leftX = CENTER_X - networkWidth / 2;
+        for(int d = 0; d < NeuronPosition.size(); d++) {
+            float topY = CENTER_Y - (NeuronPosition[d].size() - 1) * STEP_Y / 2;
+            for(int c = 0; c < NeuronPosition[d].size(); c++) {
+                float x = leftX + d * STEP_X;
+                float y = topY + c * STEP_Y;
+                position[NeuronPosition[d][c]] = {x,y};
+            }
+        }
+        return position;
+    }
+    
+    // obtain the position of each of the connection
+    std::vector<Line> GetConnectionLocation(NEAT::EachNetwork& data, std::vector<Vector2>& NeuronLocation) {
+        std::vector<Line> LinesVector;
+
+        for (int i = 0; i < data.ConnectionStorage.size(); i++) {
+            NEAT::Connection& c = data.ConnectionStorage[i];
+            if (!c.Enabled) continue;
+
+            int from = data.get_index(c.FromNode);
+            int to = data.get_index(c.ToNode);
+
+            if (from == -1 || to == -1) continue;
+
+            LinesVector.push_back({NeuronLocation[from], NeuronLocation[to], c.Weight});
+        }
+        return LinesVector;
+    }
+
+    void DrawBestDino(NEAT::EachNetwork& data, std::vector<std::vector<int>>& NeuronShape, 
+        std::vector<Vector2>& NeuronPosition,
+        std::vector<Line>& Lines) {
         
-        const float startX = 800.f;
-        const float startY = 20.f;
-
-        const float CIRCLE_RADIUS = 6.f; // this one can change later
-        const float DISTANCE = 3.f;
-
-        // get teh value
-        std::vector<int> val = data.GetDepth();
-
-        Rectangle dimen = {startX, startY, 300, 120};
-
-        // draw the inputs here:
-        for (const NEAT::Node& n : data.NodeStorage ) {
-            
+            // to draw the circle
+        for (const Line& l : Lines) {
+            // can adjust thickness, colour alter
+            DrawLineEx(l.start, l.end, 2.1f, Fade(GREEN, 0.8f));
         }
 
-
-        DrawRectangleRec(dimen, BLUE);
-
-        std::string text = "";
-        for(const NEAT::Connection& conn : data.ConnectionStorage) {
-            text.append(std::to_string(conn.FromNode));
-            text.append(std::to_string(conn.ToNode));
+        for (const Vector2& pos : NeuronPosition) {
+            DrawCircleV(pos, CIRCLE_RADIUS, BLACK);
         }
-        for(const NEAT::Node& nod : data.NodeStorage) {
-            text.append(std::to_string(nod.id));
-        }
-
+        
     }
 
     // i need to remember to memoised this...

@@ -8,7 +8,23 @@
 // the information about the current robot
 // again these can be tweak in the future
 
-enum class ObstacleType { SPIKE, FLOAT, BOTH };
+enum class ObstacleType { SPIKE, FLOAT, BOTH , MOVEBLOCK_Y };
+
+struct Movement {
+    float original_y;
+    float original_x;
+    float max_dy;
+    float max_dx;
+    float tick = 0.f; // time since spawning
+    float x_speed = 1.f; // 
+    float y_speed = 1.f;
+    bool x_pos = true;
+    bool y_pos = true;
+
+    void update(float* x, float* y); // this has to be called if 
+
+    Movement(float pos_x, float pos_y, float Max_dx, float Max_dy, float X_speed, float Y_speed); 
+};
 
 struct Obstacle {
     ObstacleType ObType = ObstacleType::SPIKE;
@@ -17,6 +33,8 @@ struct Obstacle {
     float position; // this is the x-position
 
     float position_y;    // this is the y-position
+
+    std::optional<Movement> MoveStructure;
     
     Obstacle(float pos, float w, float h, ObstacleType o = ObstacleType::SPIKE, float posy = 0.f) : 
         width(w), position(pos), height(h), ObType(o), position_y(posy) {};
@@ -59,6 +77,9 @@ struct Dino {
     bool alive = true;
     bool ducking = false;
 
+    float ducking_cooldown = Config::DUCKTIME_COOLDOWN;
+    float ducking_duration = 0.f;
+    
     bool duck_pressed = false; // this is for AI
 
     // functions of a dino
@@ -67,7 +88,7 @@ struct Dino {
     void unduck();
     bool onGround();
 
-    bool _update(const ObstacleManager& obs, bool space_pressed, bool duck_pressed);
+    bool _update(const ObstacleManager& obs, bool space_pressed, bool duckey_pressed);
 
     // check collision and update the status
     bool CheckCollision(const Obstacle& obj);
@@ -79,7 +100,6 @@ struct Game {
     float Point = 0.0f;
     std::vector<Dino> dino;
     ObstacleManager dino_obj;
-
     
     bool space_pressed = false;
     bool duck_pressed = false;
@@ -94,7 +114,8 @@ struct Game {
     Game() {dino_obj.points = &Point; }
 };
 
-
+// ==== helper functions here ==== // :)
+float ramp(float points, float low, float high);
 
 
 
