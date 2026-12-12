@@ -46,6 +46,7 @@ struct ObstacleManager {
     // this is to store all the obstacle presents
     std::vector<Obstacle> Obstacles;
     float* points = nullptr;
+    float* speed_mul = nullptr;
     float internal_clock = 0.0f;
     float previous_clock = 0.0f;
 
@@ -59,6 +60,8 @@ struct ObstacleManager {
 
     // this will handle the difficulty scaling:
     float DifficultyCurve();
+
+    ObstacleManager(float* speed_x) : speed_mul(speed_x) {};
 };
 
 // fix the dino thingy
@@ -98,8 +101,9 @@ struct Dino {
 // the structure of the game
 struct Game {
     float Point = 0.0f;
+    float Speed_Multiplier = 1.f;
     std::vector<Dino> dino;
-    ObstacleManager dino_obj;
+    ObstacleManager dino_obj{&Speed_Multiplier};
     
     bool space_pressed = false;
     bool duck_pressed = false;

@@ -27,15 +27,22 @@ namespace NEAT {
     std::vector<float> EncodersInput(const Game& game, const Dino& dino) {
         // gamespeed
         std::vector<float> Inputs;
-        Inputs.reserve(Config::INPUTS);
+        Inputs.reserve(Config::AI_INPUTS.INPUTS);
 
         // 1. game speed (the change can add later) may want to divide by map speed
-        float map_speed = Config::MAP_SPEED / Config::MAP_SPEED;
-        Inputs.push_back(map_speed);
+        // the 10.f is a "magic number", at about 100k points its 4x speed
+        if(Config::AI_INPUTS.map_speed) {
+            float map_speed = (Config::MAP_SPEED * game.Speed_Multiplier) / (Config::MAP_SPEED * 4.f);
+            Inputs.push_back(map_speed);
+        }
+        
 
         // 2.  y-position of the dino: (and normalise it)
-        float dino_y = (Config::GROUND_Y - (dino.y + dino.Dino_height)) / 100.f;
-        Inputs.push_back(dino_y);
+        if(Config::AI_INPUTS.dino_y) {
+            float dino_y = (Config::GROUND_Y - (dino.y + dino.Dino_height)) / 100.f;
+            Inputs.push_back(dino_y);
+        }
+        
 
         // 3-6. time till next obstacle, width, height and gap(this is to see whether to duck or not)
         float normalised_time = 1.f;
@@ -47,7 +54,7 @@ namespace NEAT {
         if (obs != nullptr) {
             // 3. obtain the distnace between both
             float dist = obs->position - (Config::DINO_X + Config::DINO_WIDTH);
-            float time = dist / (Config::MAP_SPEED * 60.f);
+            float time = dist / (Config::MAP_SPEED * 60.f * game.Speed_Multiplier);
             normalised_time = std::clamp(time, 0.f, 1.f);
 
             // 4. obtain the obstacles width:
@@ -56,10 +63,27 @@ namespace NEAT {
             normalised_obj_gap = (obs->position_y) / MAX_GAP;
 
         }
-        Inputs.push_back(normalised_time);
-        Inputs.push_back(normalised_obj_height);
-        Inputs.push_back(normalised_obj_width);
-        Inputs.push_back(normalised_obj_gap);
+        if(Config::AI_INPUTS.time) Inputs.push_back(normalised_time);
+        if(Config::AI_INPUTS.height) Inputs.push_back(normalised_obj_height);
+        if(Config::AI_INPUTS.width) Inputs.push_back(normalised_obj_width);
+        if(Config::AI_INPUTS.gap) Inputs.push_back(normalised_obj_gap);
+
+        // here are some ducking ones: (both are default off.)
+        if(Config::AI_INPUTS.ducked_duration) {
+            float normalised_ducked_duration = std::min(
+                1.f, dino.ducking_duration / Config::DUCKTIME_MAX);
+            Inputs.push_back(normalised_ducked_duration);
+        }
+        
+
+        if(Config::AI_INPUTS.duck_cooldown_duration) {
+            float normalised_ducked_cooldown = std::min(1.f, 
+                dino.ducking_cooldown / Config::DUCKTIME_COOLDOWN);
+            Inputs.push_back(normalised_ducked_cooldown);
+        }
+
+
+
 
         return Inputs;
     }
@@ -231,13 +255,12 @@ namespace NEAT {
 
             // loop through the entire connection to find the thing:
             for (const Connection& c : ConnectionStorage) {
-                if (c.FromNode == to) {
+                if (c.FromNode == current) {
                     s.push(c.ToNode);
                 }
             }
 
         }
-
         return false;
     }
 
@@ -273,9 +296,9 @@ namespace NEAT {
         // in this case i is the "input" connection
         for(int i = 0; i < n; i++) {
             // CANNOT be outputs 
-            if (i >= Config::INPUTS + 1 && i <= Config::INPUTS + Config::OUTPUTS) continue;
+            if (i >= Config::AI_INPUTS.INPUTS + 1 && i <= Config::AI_INPUTS.INPUTS + Config::AI_INPUTS.OUTPUTS) continue;
 
-            for(int j = Config::INPUTS + 1; j < n; j++) {
+            for(int j = Config::AI_INPUTS.INPUTS + 1; j < n; j++) {
                 if (i == j) continue;
 
                 int From_id = NodeStorage[i].id;
@@ -393,7 +416,7 @@ namespace NEAT {
     Population::Population(int size, unsigned seed) : rng(seed) {
         Genomes.reserve(size);
         for (int i = 0; i < size; i++) {
-            Genomes.emplace_back(Config::INPUTS, Config::OUTPUTS, tracker, rng);
+            Genomes.emplace_back(Config::AI_INPUTS.INPUTS, Config::AI_INPUTS.OUTPUTS, tracker, rng);
         }
     }
 

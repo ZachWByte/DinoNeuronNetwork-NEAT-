@@ -228,3 +228,7 @@ activate function(inputs):
       get all the connection that are connected and enabled (eg. the c.to == NodeStorage[i[.id)
 
 then i mean just return the ouptuts in the loop through the entire thing and jsut returnt he NodeType::OUTPUT but tehcnialyl if i have hte location
+
+
+
+

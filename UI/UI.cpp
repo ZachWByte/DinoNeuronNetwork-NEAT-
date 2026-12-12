@@ -7,6 +7,8 @@ void App::_update() {
     if(current_mode == Mode::MAIN_MENU) {
         screen_menu._draw();
         if(IsKeyPressed(KEY_ENTER)) {
+            screen_player.death = false;
+            screen_player.MainGame.Restart(); // reset the game
             current_mode = Mode::PLAYER;
         }
         if(screen_menu.AIButton.Update()) {
@@ -47,6 +49,8 @@ void App::_update() {
 
 void App::init() {
     screen_AI.current_mode = &current_mode;
+    screen_settings.current_mode = &current_mode;
+    screen_menu.current_mode = &current_mode;
 }
 
 
@@ -63,6 +67,11 @@ void MainMenu::_drawDeath(float score) {
     DrawText("You Died.", 600, 150, 30, BLACK);
     DrawText(TextFormat("%.0f", score), 600, 225, 30, DARKBROWN);
     DrawText("Press ENTER to Play", 600, 300, 30, BLACK);
+
+    HomeButton.Draw();
+
+    // i will leave the update here because its better:
+    if (HomeButton.Update()) *current_mode = Mode::MAIN_MENU;
 }
 
 
@@ -81,6 +90,8 @@ void PlayerUI::_draw() {
     for(Obstacle& obj : MainGame.dino_obj.Obstacles) {
         Render::DrawObstacle(obj, WHITE);
     }
+
+    
 }
 
 void AIWatch::_draw() {
@@ -135,6 +146,10 @@ bool AIWatch::_update() {
         Memo_NN_location = Render::GetNeuronLocation(Memo_NN_structure, temp.size()); // this is the get the location of each neuron
         Memo_NN_Connections = Render::GetConnectionLocation(*BestNetwork, Memo_NN_location);
 
+        // keep tracks of the highest score recently
+        HighestScorePrevious = BestNetwork->fitness;
+        HighestScoreAllTime = std::max(HighestScoreAllTime, HighestScorePrevious);
+
         Brain.startGen(AIGame);
     }
     // if not all the AI are dead
@@ -160,7 +175,8 @@ bool AISetupMenu::_update() {
             MainAI->_update();
         }
         if (!running) {
-            // ok when the training finish (THIS IS TODO:)
+            *current_mode = Mode::AI_SETUP;
+            MainAI.reset();
         }
         // draw once every frame.
         if (show_sim) MainAI->_draw();
@@ -171,6 +187,9 @@ bool AISetupMenu::_update() {
         if (AIStartButton.Update()) {
             *current_mode = Mode::AI_WATCH;
             MainAI.emplace(population, generations);
+        }
+        if(HomeButton.Update()) {
+            *current_mode = Mode::MAIN_MENU;
         }
     }
     return true;
@@ -184,7 +203,11 @@ void AISetupMenu::_draw() {
         Render::DrawAIStat(MainAI->alive, MainAI->current_gen);
 
         SpeedSlider.Draw();
-        DrawText(TextFormat("%d"), 50, 490, 20, DARKGRAY);
+
+        // TODO THE "TEST"
+        DrawText(TextFormat("Best Score (All Time): %.0f", MainAI->HighestScoreAllTime), 350, 290, 20, DARKGRAY);
+        DrawText(TextFormat("Best Score (Previous): %.0f", MainAI->HighestScorePrevious), 350, 330, 20, DARKGRAY);
+        
         
         // i should probably keep track of the best fitness level the previous one have
 
@@ -198,6 +221,12 @@ void AISetupMenu::_draw() {
         PopulationSlider.Draw();
         GenerationsSlider.Draw();
         AIStartButton.Draw();
+        HomeButton.Draw();
+
+        for(auto& x : AIBooleanInputs) {
+            x.Draw();
+            if(x.Update()) Config::AI_INPUTS.count_input(); // again shouldnt update here but i dont care
+        }
     } 
 }
 
@@ -212,14 +241,44 @@ AIWatch::AIWatch(int pop, int gen) : population(pop), generations(gen), Brain(po
 // Adjust the settings:
 void AdjustSettings::_draw() {
     MovingTick.Draw();
+    HomeButton.Draw();
+    SpeedUpTick.Draw();
 }
 
 void AdjustSettings::_update() {
     MovingTick.Update();
+    SpeedUpTick.Update();
+    if(HomeButton.Update()) *current_mode = Mode::MAIN_MENU;
 }
 
 
 
+// this is to initialise the boolean "checkboxes"
+AISetupMenu::AISetupMenu() {
+    float x = 500.f; float size = 40.f;
+    Color tick = GRAY; Color ticked = BLUE;
+    
+    struct Entry {const char* label; bool* flag_ptr; };
+    const Entry entries[] = {
+        {"Map Speed", &Config::AI_INPUTS.map_speed},
+        {"Dino's y-Position", &Config::AI_INPUTS.dino_y},
+        {"Time to Obstacle", &Config::AI_INPUTS.time},
+        {"Width of Obstacle", &Config::AI_INPUTS.width},
+        {"Height of Obstacle", &Config::AI_INPUTS.height},
+        {"Gap of Obstacle", &Config::AI_INPUTS.gap},
+        {"Ducked Duration", &Config::AI_INPUTS.ducked_duration},
+        {"Ducked Cooldown", &Config::AI_INPUTS.duck_cooldown_duration}
+    };
 
+    const float gap = 15.f;
+    float y = 20.f;
+    for(const auto& entry : entries) {
+        AIBooleanInputs.push_back({{x, y, size, size}, entry.label, entry.flag_ptr, 
+            tick, ticked, BLACK});
+        y += gap + size;
+    }
+
+    Config::AI_INPUTS.count_input(); // this is just for safety.
+}   
 
 

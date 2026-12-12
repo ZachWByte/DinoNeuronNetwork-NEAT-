@@ -25,6 +25,7 @@ namespace Config {
 
     // boolean 
     inline bool MovingObjects = true;
+    inline bool NaturalSpeedUp = true;
 
     // this are for moving objects:
     inline float MAX_MOVE_DX = 50.f; // how much it can deviate from the dx
@@ -67,9 +68,33 @@ namespace Config {
     const float ELITE_UNCHANGED = 0.05f;
     const float PARENT_UNCHANGED = 0.25f;
 
-    // for the encoders:
-    const int INPUTS = 6;
-    const int OUTPUTS = 2;
+
+    // ensure there is at least one input:
+    struct AI_INPUT_FLAG {
+        bool map_speed = true;  // the map_speed
+        bool dino_y = true;  // y-position of the dino
+        bool time = true; // time taken to reach the next obstacle
+        bool width = true; // 
+        bool height = true; // the height of the obstacle
+        bool gap = true; // the distance from ground the obstacle is
+
+        // added these just for fun
+        bool ducked_duration = false; // how long has it been ducking for
+        bool duck_cooldown_duration = false; // how long has it not ducked for
+
+        int INPUTS = 6;
+        int OUTPUTS = 2; // this should be fixed
+
+        int count_input() {
+            INPUTS = static_cast<int>(map_speed) + static_cast<int>(dino_y) +
+            static_cast<int>(time) + static_cast<int>(width) + static_cast<int>(height) + static_cast<int>(gap) +
+            static_cast<int>(ducked_duration) + static_cast<int>(duck_cooldown_duration);
+            return INPUTS;
+        };
+
+    };
+
+    inline AI_INPUT_FLAG AI_INPUTS;
 
 
 }

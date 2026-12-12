@@ -15,6 +15,10 @@ void Game::_update() {
 
     // this updates the score every tick:
     Point += 1.0f;
+
+    if(Config::NaturalSpeedUp) {
+        Speed_Multiplier = 1.f + 0.5f * std::log1p(Point / 250.f);
+    }
 }
 
 
@@ -34,14 +38,14 @@ void Game::Restart() {
     // everytime reset will clear the thing
 
     dino_obj.previous_clock = 0.0f;
+    Speed_Multiplier = 1.f;
 
     for(Dino& d : dino) {
-        d.alive = true;
+        d = Dino{};
         
     }
     dino_obj.Obstacles.clear();
     Point = 0.0f;
-    
 }
 
 // this function
@@ -131,7 +135,7 @@ void ObstacleManager::create_object() {
 void ObstacleManager::update() {
     // first thing is to ensure that every obstacles move to the left every tick (if that makes sense):
     for(Obstacle& obj : Obstacles) {
-        obj.position -= Config::MAP_SPEED;
+        obj.position -= (Config::MAP_SPEED * *speed_mul);
 
         // if the object can move (ie. the std::optional is not empty)
         if(obj.MoveStructure) {
@@ -204,6 +208,7 @@ bool Dino::onGround() {
 bool Dino::jump() {
     // does a simple trick whether its "jumpable:"
     if (onGround()) {
+        unduck(); // ensure that you unduck when you are jumping
         velocity_y = -Config::JUMP;
     }
 
@@ -214,7 +219,7 @@ void Dino::duck() {
     if (ducking_duration >= Config::DUCKTIME_MAX) {
         unduck(); return;
     }
-    if (onGround() && ducking_duration < Config::DUCKTIME_MAX) {
+    if (onGround() && velocity_y > 0.f) {
         ducking = true;
         Dino_height = Config::DINO_DUCKHEIGHT;
         y = Config::GROUND_Y - Dino_height;
