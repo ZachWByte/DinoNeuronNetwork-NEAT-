@@ -80,6 +80,8 @@ namespace NEAT {
         int current_gen = 0;
     };
 
+    
+
     // this is the entire Network:
     struct EachNetwork {
         // this store all the Nodes:
@@ -122,10 +124,7 @@ namespace NEAT {
         std::vector<int> GetDepth();
     };
 
+    // this is the crossover
+    EachNetwork CrossOver(const EachNetwork& FitNetwork, const EachNetwork& OtherNetwork, std::mt19937* rng);
    
-
-    /*
-    
-    
-    */
 }

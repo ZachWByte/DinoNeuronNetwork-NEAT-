@@ -420,6 +420,38 @@ namespace NEAT {
         }
     }
 
+    // this is to ensure that networks crossover with one another and a child takes
+    // connection from both parents.
+    EachNetwork CrossOver(const EachNetwork& FitNetwork, const EachNetwork& OtherNetwork, std::mt19937* rng) {
+        EachNetwork Child = FitNetwork;
+        Child.fitness = 0.f;
+
+        std::unordered_map<int, const Connection*> OtherGenes;
+        // thio is the other parent
+        for (const Connection& c : OtherNetwork.ConnectionStorage) {
+            // store every connection inside the OtherGenes
+            OtherGenes[c.innovation] = &c;
+        }
+
+        for (Connection& c : Child.ConnectionStorage) {
+            auto ptr = OtherGenes.find(c.innovation);
+            // if unable to find it than just take the fitter network ie. do nothing
+            if (ptr == OtherGenes.end()) continue;
+
+            const Connection* connector = ptr->second;
+
+            // chance to either keep the fitter parents weight or the other weight
+            if (RandomChance(0.5f, rng)) c.Weight = connector->Weight;
+            if (!c.Enabled || !connector->Enabled) {
+                // this happens when either the fitter or the random one is not enbaled
+                c.Enabled = !RandomChance(0.75f, rng);
+            }
+
+        }
+        return Child;
+
+    }
+
     EachNetwork Population::NextGeneration() {
         int GenomesSize = Genomes.size();
         //if (Genomes.empty()) return; assume it is safe
@@ -446,9 +478,18 @@ namespace NEAT {
         
         // The rest of the parents:
         while(NewGenomes.size() < GenomesSize) {
+
             // get a random parent from the genomes:
             int rnd = RandomInt(0, NumberOfParent - 1, &rng);
             EachNetwork NewChild = Genomes[rnd];
+
+            // have a ranodm hcance that it crosses over
+            if(RandomChance(Config::CROSSOVER_RATE, &rng)) {
+                int another = RandomInt(0, NumberOfParent - 1, &rng);
+                if(rnd < another) NewChild = CrossOver(Genomes[rnd], Genomes[another], &rng);
+                else NewChild = CrossOver(Genomes[another], Genomes[rnd], &rng);
+            }
+
             NewChild.Mutate(*this);
             NewGenomes.push_back(std::move(NewChild));
         }

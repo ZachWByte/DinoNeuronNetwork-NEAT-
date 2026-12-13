@@ -219,7 +219,7 @@ void Dino::duck() {
     if (ducking_duration >= Config::DUCKTIME_MAX) {
         unduck(); return;
     }
-    if (onGround() && velocity_y > 0.f) {
+    if (onGround() && velocity_y >= 0.f) {
         ducking = true;
         Dino_height = Config::DINO_DUCKHEIGHT;
         y = Config::GROUND_Y - Dino_height;

@@ -67,6 +67,7 @@ namespace Config {
 
     const float ELITE_UNCHANGED = 0.05f;
     const float PARENT_UNCHANGED = 0.25f;
+    const float CROSSOVER_RATE = 0.75f;
 
 
     // ensure there is at least one input:
