@@ -82,6 +82,10 @@ namespace NEAT {
             Inputs.push_back(normalised_ducked_cooldown);
         }
 
+        if(Config::AI_INPUTS.ducking) {
+            Inputs.push_back(dino.ducking ? 1.f : 0.f);
+        }
+
 
 
 
@@ -386,7 +390,7 @@ namespace NEAT {
             std::vector<float> Outputs = Genomes[i].Activate(Inputs);
 
             // decision (this one may want to vary the value)
-            if (Outputs[0] > Config::THRESHOLD_JUMP && Outputs[0] >= Outputs[1]) g.dino[i].jump();
+            if (Outputs[0] > Config::THRESHOLD_JUMP) g.dino[i].jump();
             if (Outputs[1] > 0.5) {
                 g.dino[i].duck_pressed = true;
             }

@@ -82,6 +82,7 @@ namespace Config {
         // added these just for fun
         bool ducked_duration = false; // how long has it been ducking for
         bool duck_cooldown_duration = false; // how long has it not ducked for
+        bool ducking = false;
 
         int INPUTS = 6;
         int OUTPUTS = 2; // this should be fixed
@@ -89,7 +90,7 @@ namespace Config {
         int count_input() {
             INPUTS = static_cast<int>(map_speed) + static_cast<int>(dino_y) +
             static_cast<int>(time) + static_cast<int>(width) + static_cast<int>(height) + static_cast<int>(gap) +
-            static_cast<int>(ducked_duration) + static_cast<int>(duck_cooldown_duration);
+            static_cast<int>(ducked_duration) + static_cast<int>(duck_cooldown_duration) + static_cast<int>(ducking);
             return INPUTS;
         };
 

@@ -91,7 +91,7 @@ struct AISetupMenu {
     bool _update();
     void _draw();
 
-    WI::Slider<int> SpeedSlider{{50, 330, 200, 30}, "Speed", &simulation_speed, 1, 100, LIGHTGRAY, GRAY,
+    WI::Slider<int> SpeedSlider{{50, 300, 200, 30}, "Speed", &simulation_speed, 1, 100, LIGHTGRAY, GRAY,
         BLUE, DARKBLUE, BLACK, true};
 
     WI::Slider<int> PopulationSlider{{50, 50, 200, 30}, "Population", &population, 10, 1000, 

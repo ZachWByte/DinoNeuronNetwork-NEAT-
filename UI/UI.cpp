@@ -172,11 +172,12 @@ bool AISetupMenu::_update() {
 
         bool running = true;
         for (int i = 0; i < simulation_speed && running; i++) {
-            MainAI->_update();
+            running = MainAI->_update();
         }
         if (!running) {
-            *current_mode = Mode::AI_SETUP;
+            *current_mode = Mode::MAIN_MENU;
             MainAI.reset();
+            return true;
         }
         // draw once every frame.
         if (show_sim) MainAI->_draw();
@@ -208,7 +209,13 @@ void AISetupMenu::_draw() {
         DrawText(TextFormat("Best Score (All Time): %.0f", MainAI->HighestScoreAllTime), 350, 290, 20, DARKGRAY);
         DrawText(TextFormat("Best Score (Previous): %.0f", MainAI->HighestScorePrevious), 350, 330, 20, DARKGRAY);
         
-        
+        HomeButton.Draw();
+        if (HomeButton.Update()) {
+            *current_mode = Mode::MAIN_MENU;
+            MainAI.reset();
+            return;
+        }
+
         // i should probably keep track of the best fitness level the previous one have
 
         if(MainAI && MainAI->BestNetwork) {
@@ -255,7 +262,7 @@ void AdjustSettings::_update() {
 
 // this is to initialise the boolean "checkboxes"
 AISetupMenu::AISetupMenu() {
-    float x = 500.f; float size = 40.f;
+    float x = 500.f; float size = 35.f;
     Color tick = GRAY; Color ticked = BLUE;
     
     struct Entry {const char* label; bool* flag_ptr; };
@@ -267,10 +274,11 @@ AISetupMenu::AISetupMenu() {
         {"Height of Obstacle", &Config::AI_INPUTS.height},
         {"Gap of Obstacle", &Config::AI_INPUTS.gap},
         {"Ducked Duration", &Config::AI_INPUTS.ducked_duration},
-        {"Ducked Cooldown", &Config::AI_INPUTS.duck_cooldown_duration}
+        {"Ducked Cooldown", &Config::AI_INPUTS.duck_cooldown_duration},
+        {"Is Ducking", &Config::AI_INPUTS.ducking}
     };
 
-    const float gap = 15.f;
+    const float gap = 12.f;
     float y = 20.f;
     for(const auto& entry : entries) {
         AIBooleanInputs.push_back({{x, y, size, size}, entry.label, entry.flag_ptr, 
